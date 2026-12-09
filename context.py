@@ -9,8 +9,19 @@ The block is never stored in `messages` - it is built fresh per request, so it
 cannot go stale and cannot accumulate.
 """
 
+import os
 import subprocess
 from datetime import datetime
+
+SEEN = {}  # path -> mtime when the agent last read it
+
+
+def note_read(path):
+    SEEN[path] = os.path.getmtime(path)
+
+
+def stale_files():
+    return [p for p, mtime in SEEN.items() if os.path.getmtime(p) != mtime]
 
 
 def git_branch():
@@ -29,6 +40,18 @@ def reminder():
             "<env>\n"
             f"time: {datetime.now():%Y-%m-%d %H:%M}\n"
             f"git branch: {git_branch()}\n"
-            "</env>"
+            "</env>" + stale_note()
         ),
     }
+
+
+def stale_note():
+    """Warn about files that changed on disk since the agent read them."""
+    changed = stale_files()
+    if not changed:
+        return ""
+    return (
+        "\n<system-reminder>\n"
+        "These files changed on disk since you read them. Read them again "
+        "before editing:\n" + "\n".join(changed) + "\n</system-reminder>"
+    )
