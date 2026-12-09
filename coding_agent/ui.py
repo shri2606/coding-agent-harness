@@ -135,6 +135,16 @@ class UI:
             return None
         return int(answer) - 1
 
+    def approve(self, reason):
+        """Anything that isn't a yes - including Ctrl-C and a bare Enter - is no."""
+        self.console.print(Padding(Text(reason, style=f"bold {TOOL}"), (1, 0, 0, 2)))
+        try:
+            answer = self.console.input(f"  [bold {USER}]allow? (y/n)>[/] ").strip()
+        except (EOFError, KeyboardInterrupt):
+            self.console.print()
+            return False
+        return answer.lower().startswith("y")
+
     def injection(self, text):
         """Render what we are appending, so the added context is visible."""
         self.console.print(
