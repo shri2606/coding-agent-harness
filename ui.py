@@ -81,6 +81,57 @@ class UI:
             )
         )
 
+    def note(self, text):
+        """A message from the harness, not from the model."""
+        self.console.print(Padding(Text(text.strip(), style=MUTED), (1, 0, 0, 2)))
+
+    def resumed(self, messages):
+        count = len([m for m in messages if m["role"] != "system"])
+        self.note(f"resumed · {count} messages")
+
+    def pick(self, prompt, rows):
+        """Number the rows, read a choice, return its index or None."""
+        table = Table.grid(padding=(0, 2))
+        table.add_column(style=f"bold {ACCENT}", justify="right")
+        table.add_column(style=MUTED)
+        for index, row in enumerate(rows, 1):
+            table.add_row(str(index), row)
+
+        self.console.print(Padding(table, (1, 2, 0, 2)))
+        self.console.print(
+            Padding(Text("enter to cancel", style=MUTED), (0, 0, 0, 2))
+        )
+
+        try:
+            answer = self.console.input(f"\n[bold {USER}]{prompt}>[/] ").strip()
+        except (EOFError, KeyboardInterrupt):
+            self.console.print()
+            return None
+
+        if not answer.isdigit() or not 1 <= int(answer) <= len(rows):
+            return None
+        return int(answer) - 1
+
+    def injection(self, text):
+        """Render what we are appending, so the added context is visible."""
+        self.console.print(
+            Padding(
+                Panel(
+                    Text(text.strip(), style=MUTED),
+                    title=Text("injected", style=MUTED),
+                    title_align="left",
+                    border_style=MUTED,
+                    padding=(0, 1),
+                ),
+                (1, 2, 0, 2),
+            )
+        )
+
+    def debug(self, payload):
+        self.console.print(
+            Padding(Text(json.dumps(payload, indent=2), style=MUTED), (1, 0, 0, 2))
+        )
+
     @contextmanager
     def working(self):
         with self.console.status(
