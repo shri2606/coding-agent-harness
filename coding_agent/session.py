@@ -13,7 +13,11 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-SESSION_DIR = Path.home() / ".agents" / "sessions"
+# State follows the user, not the project: the installed command runs inside
+# other people's repos and must not litter them. Flattening the cwd keeps each
+# project's transcripts apart while staying inside your own home directory.
+PROJECT = str(Path.cwd().resolve()).replace("/", "-")
+SESSION_DIR = Path.home() / ".coding_agent" / "sessions" / PROJECT
 CURRENT = datetime.now().strftime("%Y%m%d-%H%M%S")
 WRITTEN = 0  # how many messages are already on disk
 

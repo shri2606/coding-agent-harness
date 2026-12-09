@@ -7,8 +7,8 @@ Every command takes `messages` and returns `messages`, so adding one never
 touches agent.py.
 """
 
-import session
-from ui import ui
+from . import session
+from .ui import ui
 
 COMMANDS = {
     "/rewind": "jump back to an earlier point in this chat",

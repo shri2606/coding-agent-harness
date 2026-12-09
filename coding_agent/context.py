@@ -13,8 +13,10 @@ sees the whole working tree, compares content instead of timestamps, and
 reports a deletion as data instead of raising.
 """
 
+import hashlib
 import subprocess
 from datetime import datetime
+from pathlib import Path
 
 LABELS = {"M": "modified", "D": "deleted", "A": "added", "??": "new"}
 
@@ -26,23 +28,35 @@ def git(command):
     return result.stdout
 
 
-def git_status():
-    """path -> status code, straight from git."""
-    return {
-        line[3:]: line[:2].strip()
-        for line in git("status --porcelain").splitlines()
-    }
+def file_hash(path):
+    """None for a missing file, rather than raising the way stage 7 did."""
+    file = Path(path)
+    return hashlib.md5(file.read_bytes()).hexdigest() if file.is_file() else None
 
 
-LAST_STATUS = git_status()
+def git_state():
+    """path -> (status, content hash) for every file git sees as changed."""
+    state = {}
+    for line in git("status --porcelain").splitlines():
+        path = line[3:]
+        state[path] = (line[:2].strip(), file_hash(path))
+    return state
+
+
+LAST_STATE = git_state()
 
 
 def file_changes():
-    """What git sees as different since the previous turn."""
-    global LAST_STATUS
-    now = git_status()
-    changed = {p: c for p, c in now.items() if LAST_STATUS.get(p) != c}
-    LAST_STATUS = now
+    """What git sees as different since the previous turn.
+
+    The hash is what catches edit-then-edit-again: the status code stays "M"
+    across both turns, so a status-only diff would report nothing the second
+    time.
+    """
+    global LAST_STATE
+    now = git_state()
+    changed = {p: state for p, state in now.items() if LAST_STATE.get(p) != state}
+    LAST_STATE = now
     return changed
 
 
@@ -51,7 +65,10 @@ def changes_note():
     changed = file_changes()
     if not changed:
         return ""
-    lines = [f"{LABELS.get(code, code)}: {path}" for path, code in changed.items()]
+    lines = [
+        f"{LABELS.get(code, code)}: {path}"
+        for path, (code, _) in changed.items()
+    ]
     return (
         "\n<system-reminder>\n"
         "These files changed since your last turn. Read them again before "
